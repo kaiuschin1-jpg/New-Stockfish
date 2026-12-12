@@ -1,0 +1,34 @@
+name: Build New Stockfish
+on:
+  push:
+    paths: ['.github/workflows/build.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get Stockfish 19
+        run: |
+          curl -fL -o sf.zip https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_19.zip
+          unzip -q sf.zip
+
+      - name: Rename to New Stockfish
+        run: |
+          cd Stockfish-sf_19/src
+          sed -i 's/ss << "Stockfish " << version/ss << "New Stockfish " << version/' misc.cpp
+          grep -q '"New Stockfish "' misc.cpp
+
+      - name: Build for Android
+        run: |
+          export PATH="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          cd Stockfish-sf_19/src
+          make -j4 build ARCH=armv8 COMP=ndk
+          make strip ARCH=armv8 COMP=ndk
+          cp stockfish "$GITHUB_WORKSPACE/new-stockfish"
+
+      - name: Save the engine
+        uses: actions/upload-artifact@v7
+        with:
+          name: New-Stockfish-Android
+          path: new-stockfish
